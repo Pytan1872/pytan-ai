@@ -11,6 +11,8 @@
 8. Execute the design in the appropriate tools (for example Inkscape, Photoshop or other discipline-specific software).
 9. Run a structured quality review against the brief.
 10. Save the session and export a JSON backup.
+11. Reopen previous work from **Saved sessions**, or delete sessions that are no longer needed.
+12. To move the workspace to another browser or device, import a valid Pytan AI JSON backup. Importing replaces the current local projects, sessions and draft after confirmation.
 
 ## Collaboration modes
 - **Parallel:** All assistants independently analyse the same task.
