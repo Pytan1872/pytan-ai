@@ -27,3 +27,7 @@
 
 ## Data handling
 Version 1 saves project records in browser local storage on the device being used. It is not synced across devices. Keep canonical briefs and deliverables in a separate backed-up cloud workspace until secure shared storage is implemented.
+
+
+## Hosting setup
+The site is deployed by the GitHub Actions workflow at `.github/workflows/pages.yml`. In repository Settings → Pages, set **Build and deployment → Source** to **GitHub Actions**. The repository owner must make this one-time setting change because the connected GitHub integration cannot create the Pages site itself.
