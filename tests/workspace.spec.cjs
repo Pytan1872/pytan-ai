@@ -164,7 +164,7 @@ test("migrates the legacy project list", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("#count")).toHaveText("1");
   await expect(page.locator(".project-card h3")).toHaveText("Legacy Brand");
-  await expect(page.locator("#taskProject option[value=\"legacy-1\"])).toHaveText("Legacy Brand");
+  await expect(page.locator('#taskProject option[value="legacy-1"]')).toHaveText("Legacy Brand");
 });
 
 test("mobile layout does not introduce horizontal page overflow", async ({ page }) => {
