@@ -16,6 +16,7 @@ test("dashboard loads with all navigation sections and an empty project state", 
   await expect(page.locator("#makePrompts")).toBeVisible();
   await expect(page.locator("#saveSession")).toBeVisible();
   await expect(page.locator("#exportWorkspace")).toBeVisible();
+  await expect(page.locator("#importBackup")).toBeVisible();
 });
 
 test("creates a project, uses its brief, and generates three discipline-aware prompts", async ({ page }) => {
@@ -198,4 +199,45 @@ test("deletes an archived session without affecting other project data", async (
   await expect(page.locator("#sessionList .empty")).toContainText("No saved sessions yet");
   const data = await page.evaluate(() => JSON.parse(localStorage.getItem("pytan-ai-workspace-v2")));
   expect(data.sessions).toHaveLength(0);
+});
+
+test("restores a full workspace from an exported backup", async ({ page }) => {
+  await page.locator("#newProject").click();
+  await page.locator("#projectName").fill("Backup Restore Project");
+  await page.locator("#projectBrief").fill("A project included in the backup.");
+  await page.locator("#projectForm button[type=submit]").click();
+  await page.locator("#task").fill("Restore this complete creative work session.");
+  await page.locator("#respChat").fill("Restored response content.");
+  await page.locator("#saveSession").click();
+
+  const downloadPromise = page.waitForEvent("download");
+  await page.locator("#exportWorkspace").click();
+  const download = await downloadPromise;
+  const backupPath = await download.path();
+
+  page.once("dialog", dialog => dialog.accept());
+  await page.getByRole("button", { name: "Delete" }).click();
+  page.once("dialog", dialog => dialog.accept());
+  await page.getByRole("button", { name: "Delete session" }).click();
+  await expect(page.locator("#count")).toHaveText("0");
+  await expect(page.locator("#sessionList .empty")).toBeVisible();
+
+  page.once("dialog", dialog => dialog.accept());
+  await page.locator("#importFile").setInputFiles(backupPath);
+  await expect(page.locator("#toast")).toContainText("Workspace backup imported.");
+  await expect(page.locator("#count")).toHaveText("1");
+  await expect(page.locator(".project-card h3")).toHaveText("Backup Restore Project");
+  await expect(page.locator(".session-card")).toHaveCount(1);
+  await expect(page.locator("#task")).toHaveValue("Restore this complete creative work session.");
+  await expect(page.locator("#respChat")).toHaveValue("Restored response content.");
+});
+
+test("rejects malformed or unrelated JSON backup files", async ({ page }) => {
+  await page.locator("#importFile").setInputFiles({
+    name: "not-a-pytan-backup.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify({ projects: [], sessions: [] }))
+  });
+  await expect(page.locator("#toast")).toContainText("not a valid Pytan AI version 2 backup");
+  await expect(page.locator("#count")).toHaveText("0");
 });
