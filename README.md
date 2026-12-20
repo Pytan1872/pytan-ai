@@ -29,8 +29,11 @@ This is a static GitHub Pages application. It does not sign into consumer AI acc
 
 Projects and sessions are stored in the current browser's local storage. They are not synchronised between devices. Use **Export backup** to save a portable JSON copy. Browser storage is not a secure database or a substitute for a proper backup.
 
+## Backend foundation
+A provider-neutral Cloudflare Worker starter is in worker/. It supports authenticated OpenAI, Anthropic and Gemini request adapters, but is not deployed or connected to the public app. No API keys or paid services are configured. Read worker/README.md and docs/SECURE_API_GATEWAY.md before any deployment; production use remains gated on per-user authentication and durable spend controls.
+
 ## Quality checks
-The GitHub Actions workflow runs Chromium end-to-end tests before deployment. The suite covers project creation, editing, stage tracking and selection; all collaboration modes; prompt generation and copying; response capture and synthesis; session save/reopen/delete/search; local persistence; backup export/import validation; legacy migration; HTML escaping; and mobile overflow.
+The GitHub Actions workflow runs gateway security tests and Chromium end-to-end tests before deployment. The suite covers project creation, editing, stage tracking and selection; all collaboration modes; prompt generation and copying; response capture and synthesis; session save/reopen/delete/search; local persistence; backup export/import validation; legacy migration; HTML escaping; and mobile overflow.
 
 Run the same tests locally with Node.js 22 or newer using `npm install` followed by `npm test`. The application itself still has no runtime build step or installation requirement.
 
