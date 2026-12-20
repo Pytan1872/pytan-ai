@@ -1,0 +1,171 @@
+const { test, expect } = require("@playwright/test");
+const fs = require("node:fs/promises");
+
+test.beforeEach(async ({ page }) => {
+  await page.goto("/");
+});
+
+test("dashboard loads with all navigation sections and an empty project state", async ({ page }) => {
+  await expect(page).toHaveTitle(/Pytan AI/);
+  for (const id of ["overview", "projects", "collaboration", "team", "protocol"]) {
+    await expect(page.locator("#" + id)).toBeVisible();
+  }
+  await expect(page.locator("#count")).toHaveText("0");
+  await expect(page.locator("#projectList .empty")).toContainText("No projects yet");
+  await expect(page.locator("#makePrompts")).toBeVisible();
+  await expect(page.locator("#saveSession")).toBeVisible();
+  await expect(page.locator("#exportWorkspace")).toBeVisible();
+});
+
+test("creates a project, uses its brief, and generates three discipline-aware prompts", async ({ page }) => {
+  await page.locator("#newTop").click();
+  await expect(page.locator("#projectDialog")).toBeVisible();
+  await page.locator("#projectName").fill("Vortex Coffee Co.");
+  await page.locator("#projectKind").selectOption({ label: "Brand identity" });
+  await page.locator("#projectBrief").fill("Premium coffee brand for young urban professionals.");
+  await page.locator("#projectForm button[type=submit]").click();
+
+  await expect(page.locator("#count")).toHaveText("1");
+  await expect(page.locator(".project-card h3")).toHaveText("Vortex Coffee Co.");
+  await page.getByRole("button", { name: "Use in collaboration" }).click();
+  await expect(page.locator("#taskProject")).not.toHaveValue("");
+  await expect(page.locator("#task")).toHaveValue("Premium coffee brand for young urban professionals.");
+
+  await page.locator("#task").fill("Develop a distinctive identity system and packaging direction.");
+  await page.locator("#discipline").selectOption({ label: "Packaging design" });
+  await page.locator("#refs").fill("Avoid generic coffee-bean symbols.");
+  await page.locator("#makePrompts").click();
+
+  await expect(page.locator(".prompt-card")).toHaveCount(3);
+  const promptText = await page.locator(".prompt-card pre").allTextContents();
+  for (const prompt of promptText) {
+    expect(prompt).toContain("Vortex Coffee Co.");
+    expect(prompt).toContain("Packaging design");
+    expect(prompt).toContain("Avoid generic coffee-bean symbols.");
+    expect(prompt).toContain("Develop a distinctive identity system");
+  }
+  await expect(page.locator(".prompt-card h4").nth(0)).toContainText("ChatGPT");
+  await expect(page.locator(".prompt-card h4").nth(1)).toContainText("Claude");
+  await expect(page.locator(".prompt-card h4").nth(2)).toContainText("Gemini");
+});
+
+test("collaboration modes assign the intended lead and relay instructions", async ({ page }) => {
+  await page.locator("#task").fill("Create a poster campaign for a music festival.");
+
+  await page.locator("#mode").selectOption("strategy");
+  await page.locator("#makePrompts").click();
+  await expect(page.locator(".prompt-card h4").first()).toContainText("ChatGPT");
+  await expect(page.locator(".prompt-card pre").first()).toContainText("2–3 genuinely distinct creative territories");
+
+  await page.locator("#mode").selectOption("critique");
+  await page.locator("#makePrompts").click();
+  await expect(page.locator(".prompt-card h4").first()).toContainText("Claude");
+  await expect(page.locator(".prompt-card pre").first()).toContainText("Prioritise the most consequential weaknesses");
+
+  await page.locator("#mode").selectOption("visual");
+  await page.locator("#makePrompts").click();
+  await expect(page.locator(".prompt-card h4").first()).toContainText("Gemini");
+  await expect(page.locator(".prompt-card pre").first()).toContainText("visual research");
+
+  await page.locator("#mode").selectOption("relay");
+  await page.locator("#makePrompts").click();
+  await expect(page.locator(".prompt-card pre").first()).toContainText("[PASTE THE OTHER ASSISTANT'S RESPONSE HERE]");
+});
+
+test("guards empty input, builds synthesis from supplied responses, saves and restores a session", async ({ page }) => {
+  await page.locator("#makePrompts").click();
+  await expect(page.locator("#toast")).toContainText("Add a task or brief first.");
+  await page.locator("#buildSynthesis").click();
+  await expect(page.locator("#toast")).toContainText("Paste at least one AI response first.");
+  await page.locator("#saveSession").click();
+  await expect(page.locator("#toast")).toContainText("Add a task before saving a session.");
+
+  await page.locator("#task").fill("Design a premium stainless-steel fabrication brand identity.");
+  await page.locator("#discipline").selectOption({ label: "Brand identity" });
+  await page.locator("#respChat").fill("ChatGPT recommends a precise geometric mark and restrained typography.");
+  await page.locator("#respClaude").fill("Claude warns that geometric marks are common and asks for a stronger differentiator.");
+  await page.locator("#respGemini").fill("Gemini suggests exploring material finishes and industrial visual references.");
+  await page.locator("#buildSynthesis").click();
+
+  const synthesis = page.locator("#synthesisPrompt");
+  await expect(synthesis).toContainText("CREATIVE DIRECTOR SYNTHESIS");
+  await expect(synthesis).toContainText("ChatGPT recommends");
+  await expect(synthesis).toContainText("Claude warns");
+  await expect(synthesis).toContainText("Gemini suggests");
+  await expect(synthesis).toContainText("Important disagreements");
+
+  await page.locator("#saveSession").click();
+  await expect(page.locator("#toast")).toContainText("Session saved");
+  await expect(page.locator(".project-card")).toHaveCount(0);
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("pytan-ai-workspace-v2")));
+  expect(saved.sessions).toHaveLength(1);
+  expect(saved.sessions[0].task).toContain("stainless-steel");
+  expect(saved.sessions[0].responses.chat).toContain("geometric mark");
+
+  await page.reload();
+  await expect(page.locator("#task")).toHaveValue("Design a premium stainless-steel fabrication brand identity.");
+  await expect(page.locator("#respChat")).toContainText("geometric mark");
+  await expect(page.locator("#synthesisPrompt")).toContainText("CREATIVE DIRECTOR SYNTHESIS");
+});
+
+test("exports a valid portable JSON backup", async ({ page }) => {
+  await page.locator("#task").fill("Create a visual identity for a new studio.");
+  await page.locator("#saveSession").click();
+  const downloadPromise = page.waitForEvent("download");
+  await page.locator("#exportWorkspace").click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toMatch(/^pytan-ai-workspace-backup-\d{4}-\d{2}-\d{2}\.json$/);
+  const filePath = await download.path();
+  const backup = JSON.parse(await fs.readFile(filePath, "utf8"));
+  expect(backup.product).toBe("Pytan AI Workspace");
+  expect(backup.schemaVersion).toBe(2);
+  expect(backup.currentDraft.task).toContain("visual identity");
+  expect(backup.sessions).toHaveLength(1);
+});
+
+test("escapes project names and safely deletes a project without deleting saved sessions", async ({ page }) => {
+  await page.locator("#newProject").click();
+  const hostileName = '<img src=x onerror=alert("xss")>';
+  await page.locator("#projectName").fill(hostileName);
+  await page.locator("#projectForm button[type=submit]").click();
+  await expect(page.locator(".project-card h3")).toHaveText(hostileName);
+  await expect(page.locator(".project-card img")).toHaveCount(0);
+
+  await page.locator("#task").fill("A saved session that should survive project deletion.");
+  await page.locator("#saveSession").click();
+  page.once("dialog", dialog => dialog.accept());
+  await page.getByRole("button", { name: "Delete" }).click();
+  await expect(page.locator("#count")).toHaveText("0");
+  const data = await page.evaluate(() => JSON.parse(localStorage.getItem("pytan-ai-workspace-v2")));
+  expect(data.projects).toHaveLength(0);
+  expect(data.sessions).toHaveLength(1);
+});
+
+test("migrates the legacy project list", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("pytan-ai-projects-v1", JSON.stringify([{
+      id: "legacy-1",
+      name: "Legacy Brand",
+      kind: "Brand identity",
+      brief: "A project from the previous workspace version.",
+      created: "2026-01-01T00:00:00.000Z",
+      stage: "Briefing"
+    }]));
+  });
+  await page.goto("/");
+  await expect(page.locator("#count")).toHaveText("1");
+  await expect(page.locator(".project-card h3")).toHaveText("Legacy Brand");
+  await expect(page.locator("#taskProject option")).toContainText(["Legacy Brand"]);
+});
+
+test("mobile layout does not introduce horizontal page overflow", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  await expect(page.locator("#newTop")).toBeVisible();
+  await expect(page.locator("#makePrompts")).toBeVisible();
+  const dimensions = await page.evaluate(() => ({
+    viewport: document.documentElement.clientWidth,
+    page: document.documentElement.scrollWidth
+  }));
+  expect(dimensions.page).toBeLessThanOrEqual(dimensions.viewport + 1);
+});
