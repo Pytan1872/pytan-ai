@@ -2,7 +2,8 @@
 const $ = id => document.getElementById(id);
 const STORE = "pytan-ai-workspace-v2";
 const LEGACY = "pytan-ai-projects-v1";
-const state = { projects: [], sessions: [], prompts: {}, draft: {} };
+const PROJECT_STAGES = ["Briefing", "Strategy", "Design development", "Review", "Final delivery", "Archived"];
+const state = { projects: [], sessions: [], prompts: {}, draft: {}, editingProjectId: null };
 
 function safeRead(key, fallback) {
   try { const value = JSON.parse(localStorage.getItem(key)); return value ?? fallback; }
@@ -68,25 +69,37 @@ function saveDraftQuietly() {
     }));
   } catch (_) { /* surfaced when the user explicitly saves */ }
 }
-function openDialog() { $("projectDialog").showModal(); }
-$("newTop").onclick = $("newProject").onclick = openDialog;
+function openDialog(project = null) {
+  state.editingProjectId = project?.id || null;
+  $("projectDialogTitle").textContent = project ? "Edit project" : "Create a project";
+  $("projectSubmitLabel").textContent = project ? "Save changes" : "Create project";
+  $("projectName").value = project?.name || "";
+  $("projectKind").value = project?.kind || "Brand identity";
+  $("projectBrief").value = project?.brief || "";
+  $("projectStage").value = project?.stage || "Briefing";
+  $("projectDialog").showModal();
+}
+$("newTop").onclick = $("newProject").onclick = () => openDialog();
 $("closeDialog").onclick = $("cancelDialog").onclick = () => $("projectDialog").close();
 
 $("projectForm").addEventListener("submit", event => {
   event.preventDefault();
   const name = $("projectName").value.trim();
   if (!name) return;
-  state.projects.unshift({
-    id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
-    name, kind: $("projectKind").value,
-    brief: $("projectBrief").value.trim(),
-    created: new Date().toISOString(), stage: "Briefing"
-  });
+  const fields = { name, kind: $("projectKind").value, brief: $("projectBrief").value.trim(), stage: $("projectStage").value };
+  if (state.editingProjectId) {
+    const project = state.projects.find(item => item.id === state.editingProjectId);
+    if (project) Object.assign(project, fields);
+    notify("Project updated.");
+  } else {
+    state.projects.unshift({ id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()), ...fields, created: new Date().toISOString() });
+    notify("Project created.");
+  }
+  state.editingProjectId = null;
   $("projectDialog").close();
   $("projectForm").reset();
   renderProjects();
   persist();
-  notify("Project created.");
 });
 
 function renderProjects() {
@@ -100,8 +113,10 @@ function renderProjects() {
     escapeHTML(project.kind.toUpperCase()) + ' · ' + new Date(project.created).toLocaleDateString() +
     '</div><h3>' + escapeHTML(project.name) + '</h3><p>' +
     (escapeHTML(project.brief) || "No brief added yet.") +
-    '</p><div class="project-stage">' + escapeHTML(project.stage || "Briefing") +
-    '</div><div class="project-actions"><button data-use="' + escapeHTML(project.id) +
+    '</p><label class="stage-control">PROJECT STAGE<select data-stage="' + escapeHTML(project.id) + '">' +
+    PROJECT_STAGES.map(stage => '<option' + (stage === (project.stage || "Briefing") ? ' selected' : '') + '>' + escapeHTML(stage) + '</option>').join("") +
+    '</select></label><div class="project-actions"><button data-edit="' + escapeHTML(project.id) +
+    '">Edit details</button><button data-use="' + escapeHTML(project.id) +
     '">Use in collaboration</button><button data-del="' + escapeHTML(project.id) + '">Delete</button></div></article>'
   ).join("") : '<div class="empty"><b>▤</b><strong>No projects yet</strong><span>Create your first project to start coordinating the AI team.</span></div>';
   document.querySelectorAll("[data-use]").forEach(button => button.onclick = () => {
@@ -110,6 +125,17 @@ function renderProjects() {
     if (project && !$("task").value.trim()) $("task").value = project.brief || "";
     saveDraftQuietly();
     $("collaboration").scrollIntoView({ behavior: "smooth" });
+  });
+  document.querySelectorAll("[data-edit]").forEach(button => button.onclick = () => {
+    const project = state.projects.find(item => item.id === button.dataset.edit);
+    if (project) openDialog(project);
+  });
+  document.querySelectorAll("[data-stage]").forEach(select => select.onchange = () => {
+    const project = state.projects.find(item => item.id === select.dataset.stage);
+    if (!project) return;
+    project.stage = select.value;
+    persist();
+    notify("Project stage updated.");
   });
   document.querySelectorAll("[data-del]").forEach(button => button.onclick = () => {
     if (!confirm("Delete this project from this browser? Saved sessions are kept.")) return;
@@ -122,7 +148,9 @@ function renderProjects() {
 function renderSessions() {
   const list = $("sessionList");
   if (!list) return;
-  list.innerHTML = state.sessions.length ? state.sessions.map(session =>
+  const query = ($("sessionSearch")?.value || "").trim().toLowerCase();
+  const visibleSessions = state.sessions.filter(session => [session.projectName, session.discipline, session.mode, session.task].some(value => String(value || "").toLowerCase().includes(query)));
+  list.innerHTML = visibleSessions.length ? visibleSessions.map(session =>
     '<article class="session-card"><div class="session-meta">' +
     escapeHTML(session.projectName || "General design task") + ' · ' +
     escapeHTML(session.discipline || "General creative work") + ' · ' +
@@ -133,7 +161,7 @@ function renderSessions() {
     ' response(s) captured</p><div class="session-actions"><button data-load-session="' +
     escapeHTML(session.id) + '">Reopen session</button><button data-delete-session="' +
     escapeHTML(session.id) + '">Delete session</button></div></article>'
-  ).join("") : '<div class="empty"><b>◷</b><strong>No saved sessions yet</strong><span>Save an AI collaboration session and it will appear here.</span></div>';
+  ).join("") : state.sessions.length ? '<div class="empty"><b>⌕</b><strong>No matching sessions</strong><span>Try another project name, task phrase or workflow.</span></div>' : '<div class="empty"><b>◷</b><strong>No saved sessions yet</strong><span>Save an AI collaboration session and it will appear here.</span></div>';
 
   document.querySelectorAll("[data-load-session]").forEach(button => button.onclick = () => {
     const session = state.sessions.find(item => item.id === button.dataset.loadSession);
@@ -271,7 +299,7 @@ function saveSession() {
     refs: draft.refs, responses: draft.responses, synthesisPrompt: draft.synthesisPrompt
   });
   state.sessions = state.sessions.slice(0, 40);
-  if (project) project.stage = draft.synthesisPrompt ? "Synthesis" : "AI review";
+  if (project) project.stage = "Review";
   persist();
   renderProjects();
   renderSessions();
@@ -357,6 +385,7 @@ function init() {
     copyText($("synthesisPrompt").value, "Synthesis prompt copied.");
   };
   $("exportWorkspace").onclick = exportWorkspace;
+  $("sessionSearch").addEventListener("input", renderSessions);
   $("importBackup").onclick = () => $("importFile").click();
   $("importFile").addEventListener("change", event => {
     importWorkspace(event.target.files?.[0]);
