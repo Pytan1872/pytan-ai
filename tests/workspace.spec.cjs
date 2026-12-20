@@ -7,11 +7,12 @@ test.beforeEach(async ({ page }) => {
 
 test("dashboard loads with all navigation sections and an empty project state", async ({ page }) => {
   await expect(page).toHaveTitle(/Pytan AI/);
-  for (const id of ["overview", "projects", "collaboration", "team", "protocol"]) {
+  for (const id of ["overview", "projects", "history", "collaboration", "team", "protocol"]) {
     await expect(page.locator("#" + id)).toBeVisible();
   }
   await expect(page.locator("#count")).toHaveText("0");
   await expect(page.locator("#projectList .empty")).toContainText("No projects yet");
+  await expect(page.locator("#sessionList .empty")).toContainText("No saved sessions yet");
   await expect(page.locator("#makePrompts")).toBeVisible();
   await expect(page.locator("#saveSession")).toBeVisible();
   await expect(page.locator("#exportWorkspace")).toBeVisible();
@@ -101,6 +102,13 @@ test("guards empty input, builds synthesis from supplied responses, saves and re
   expect(saved.sessions).toHaveLength(1);
   expect(saved.sessions[0].task).toContain("stainless-steel");
   expect(saved.sessions[0].responses.chat).toContain("geometric mark");
+  await expect(page.locator(".session-card")).toHaveCount(1);
+  await expect(page.locator(".session-card h3")).toContainText("stainless-steel");
+
+  await page.locator("#task").fill("Temporary unsaved replacement.");
+  page.once("dialog", dialog => dialog.accept());
+  await page.getByRole("button", { name: "Reopen session" }).click();
+  await expect(page.locator("#task")).toHaveValue("Design a premium stainless-steel fabrication brand identity.");
 
   await page.reload();
   await expect(page.locator("#task")).toHaveValue("Design a premium stainless-steel fabrication brand identity.");
@@ -168,4 +176,26 @@ test("mobile layout does not introduce horizontal page overflow", async ({ page 
     page: document.documentElement.scrollWidth
   }));
   expect(dimensions.page).toBeLessThanOrEqual(dimensions.viewport + 1);
+});
+
+test("copies a generated prompt to the clipboard", async ({ page }) => {
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.locator("#task").fill("Create an editorial layout for a design journal.");
+  await page.locator("#makePrompts").click();
+  await page.locator(".prompt-card").first().getByRole("button", { name: "Copy prompt" }).click();
+  await expect(page.locator("#toast")).toContainText("prompt copied");
+  const clipboard = await page.evaluate(() => navigator.clipboard.readText());
+  expect(clipboard).toContain("Create an editorial layout");
+  expect(clipboard).toContain("PYTAN STUDIOS");
+});
+
+test("deletes an archived session without affecting other project data", async ({ page }) => {
+  await page.locator("#task").fill("Archive cleanup test.");
+  await page.locator("#saveSession").click();
+  await expect(page.locator(".session-card")).toHaveCount(1);
+  page.once("dialog", dialog => dialog.accept());
+  await page.getByRole("button", { name: "Delete session" }).click();
+  await expect(page.locator("#sessionList .empty")).toContainText("No saved sessions yet");
+  const data = await page.evaluate(() => JSON.parse(localStorage.getItem("pytan-ai-workspace-v2")));
+  expect(data.sessions).toHaveLength(0);
 });
