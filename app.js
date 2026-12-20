@@ -1,16 +1,282 @@
-const $=id=>document.getElementById(id),KEY="pytan-ai-projects-v1";let projects=[];try{projects=JSON.parse(localStorage.getItem(KEY)||"[]")}catch{}
-const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-function toast(s){const t=$("toast");t.textContent=s;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),2200)}
-function persist(){localStorage.setItem(KEY,JSON.stringify(projects));render()}
-function openDialog(){$("projectDialog").showModal()}
-$("newTop").onclick=$("newProject").onclick=openDialog;
-$("closeDialog").onclick=$("cancelDialog").onclick=()=>$("projectDialog").close();
-$("projectForm").addEventListener("submit",e=>{e.preventDefault();const name=$("projectName").value.trim();if(!name)return;projects.unshift({id:Date.now().toString(),name,kind:$("projectKind").value,brief:$("projectBrief").value.trim(),created:new Date().toISOString()});$("projectDialog").close();$("projectForm").reset();persist();toast("Project created.")});
-function render(){$("count").textContent=projects.length;$("taskProject").innerHTML='<option value="">General design task</option>'+projects.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>').join("");$("projectList").innerHTML=projects.length?projects.map(p=>'<article class="project-card"><div class="project-meta">'+esc(p.kind.toUpperCase())+' · '+new Date(p.created).toLocaleDateString()+'</div><h3>'+esc(p.name)+'</h3><p>'+(esc(p.brief)||"No brief added yet.")+'</p><div class="project-actions"><button data-use="'+p.id+'">Use in collaboration</button><button data-del="'+p.id+'">Delete</button></div></article>').join(""):'<div class="empty"><b>▤</b><strong>No projects yet</strong><span>Create your first project to start coordinating the AI team.</span></div>';
-document.querySelectorAll("[data-use]").forEach(b=>b.onclick=()=>{$("taskProject").value=b.dataset.use;$("collaboration").scrollIntoView({behavior:"smooth"})});document.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{if(confirm("Delete this project from this browser?")){projects=projects.filter(p=>p.id!==b.dataset.del);persist()}})}
-const roles={chat:"You are Pytan Studios' creative strategy partner. Develop original, strategically grounded design thinking. Consider audience, positioning, visual meaning, hierarchy, differentiation and execution. Explain your reasoning and state assumptions.",claude:"You are Pytan Studios' critical analysis partner. Independently challenge weak assumptions. Identify conceptual, visual, practical and production risks. Do not agree merely to be agreeable. Give specific, actionable recommendations.",gemini:"You are Pytan Studios' visual research partner. Analyse the design challenge and supplied references. Identify visual patterns, category conventions, clichés and opportunities for differentiation. Distinguish evidence from speculation."};
-function makePrompt(ai,mode,brief,refs,p){let context='PROJECT: '+(p?p.name:"General design task")+'\nTYPE: '+(p?p.kind:"Not specified")+'\nPROJECT BRIEF: '+(p&&p.brief?p.brief:"See task below.")+'\nTASK: '+brief+'\nREFERENCE NOTES: '+(refs||"None supplied")+'\n\n'+roles[ai]+'\n\n';let instruction=mode==="relay"?"Critique the previous assistant response pasted below. Identify strengths, errors, omissions and specific improvements.\n\n[PASTE PREVIOUS AI RESPONSE HERE]":mode==="parallel"?"Work independently. Do not assume another assistant's opinion. Give your analysis, strongest recommendation, risks and unanswered questions.":mode==="strategy"?"Develop creative direction territories with strategic rationale, visual principles and next steps.":mode==="critique"?"Perform a rigorous design critique. Prioritise consequential weaknesses and explain exactly how to improve them.":"Analyse the visual research needs. Provide a reference-search plan, visual observations and differentiation opportunities.";return context+instruction+"\n\nRESPONSE FORMAT\n1. Understanding\n2. Analysis\n3. Recommendations\n4. Risks and weaknesses\n5. Assumptions and unknowns\n6. Questions for the Creative Director"}
-$("makePrompts").onclick=()=>{const brief=$("task").value.trim();if(!brief){toast("Add a task or brief first.");$("task").focus();return}const mode=$("mode").value,p=projects.find(x=>x.id===$("taskProject").value),refs=$("refs").value.trim(),order=mode==="strategy"?["chat","claude","gemini"]:mode==="critique"?["claude","chat","gemini"]:mode==="visual"?["gemini","chat","claude"]:["chat","claude","gemini"],labels={chat:"ChatGPT",claude:"Claude",gemini:"Gemini"},urls={chat:"https://chatgpt.com/",claude:"https://claude.ai/",gemini:"https://gemini.google.com/"};
-$("prompts").innerHTML=order.map(ai=>'<article class="prompt-card"><h4>'+labels[ai]+' · '+(mode==="parallel"?"Independent review":mode==="relay"?"Response critique":"Assigned perspective")+'</h4><pre>'+esc(makePrompt(ai,mode,brief,refs,p))+'</pre><div class="prompt-actions"><button data-copy="'+ai+'">Copy prompt</button><a href="'+urls[ai]+'" target="_blank" rel="noopener">Open '+labels[ai]+' ↗</a></div></article>').join("");
-document.querySelectorAll("[data-copy]").forEach(b=>b.onclick=async()=>{const ai=b.dataset.copy;try{await navigator.clipboard.writeText(makePrompt(ai,mode,brief,refs,p));toast(labels[ai]+" prompt copied.")}catch{toast("Clipboard unavailable; select and copy the prompt text.")}})};
-render();
+"use strict";
+const $ = id => document.getElementById(id);
+const STORE = "pytan-ai-workspace-v2";
+const LEGACY = "pytan-ai-projects-v1";
+const state = { projects: [], sessions: [], prompts: {}, draft: {} };
+
+function safeRead(key, fallback) {
+  try { const value = JSON.parse(localStorage.getItem(key)); return value ?? fallback; }
+  catch { return fallback; }
+}
+function notify(message) {
+  const node = $("toast");
+  if (!node) return;
+  node.textContent = message;
+  node.classList.add("show");
+  window.clearTimeout(notify.timer);
+  notify.timer = window.setTimeout(() => node.classList.remove("show"), 2600);
+}
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  })[char]);
+}
+function persist() {
+  try {
+    localStorage.setItem(STORE, JSON.stringify({
+      projects: state.projects, sessions: state.sessions, draft: readDraft()
+    }));
+    return true;
+  } catch (error) {
+    notify("Could not save locally. Export a backup or reduce stored content.");
+    return false;
+  }
+}
+function readDraft() {
+  return {
+    projectId: $("taskProject")?.value || "",
+    discipline: $("discipline")?.value || "Brand identity",
+    mode: $("mode")?.value || "parallel",
+    task: $("task")?.value || "",
+    refs: $("refs")?.value || "",
+    responses: {
+      chat: $("respChat")?.value || "",
+      claude: $("respClaude")?.value || "",
+      gemini: $("respGemini")?.value || ""
+    },
+    synthesisPrompt: $("synthesisPrompt")?.value || ""
+  };
+}
+function restoreDraft(draft) {
+  if (!draft) return;
+  if ($("discipline") && draft.discipline) $("discipline").value = draft.discipline;
+  if ($("mode") && draft.mode) $("mode").value = draft.mode;
+  if ($("task")) $("task").value = draft.task || "";
+  if ($("refs")) $("refs").value = draft.refs || "";
+  if ($("respChat")) $("respChat").value = draft.responses?.chat || "";
+  if ($("respClaude")) $("respClaude").value = draft.responses?.claude || "";
+  if ($("respGemini")) $("respGemini").value = draft.responses?.gemini || "";
+  if ($("synthesisPrompt")) $("synthesisPrompt").value = draft.synthesisPrompt || "";
+  if ($("taskProject")) $("taskProject").value = draft.projectId || "";
+}
+function saveDraftQuietly() {
+  try {
+    const current = safeRead(STORE, {});
+    localStorage.setItem(STORE, JSON.stringify({
+      projects: state.projects,
+      sessions: state.sessions,
+      draft: readDraft()
+    }));
+  } catch (_) { /* surfaced when the user explicitly saves */ }
+}
+function openDialog() { $("projectDialog").showModal(); }
+$("newTop").onclick = $("newProject").onclick = openDialog;
+$("closeDialog").onclick = $("cancelDialog").onclick = () => $("projectDialog").close();
+
+$("projectForm").addEventListener("submit", event => {
+  event.preventDefault();
+  const name = $("projectName").value.trim();
+  if (!name) return;
+  state.projects.unshift({
+    id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
+    name, kind: $("projectKind").value,
+    brief: $("projectBrief").value.trim(),
+    created: new Date().toISOString(), stage: "Briefing"
+  });
+  $("projectDialog").close();
+  $("projectForm").reset();
+  renderProjects();
+  persist();
+  notify("Project created.");
+});
+
+function renderProjects() {
+  $("count").textContent = state.projects.length;
+  const selected = $("taskProject").value;
+  $("taskProject").innerHTML = '<option value="">General design task</option>' +
+    state.projects.map(project => '<option value="' + escapeHTML(project.id) + '">' + escapeHTML(project.name) + '</option>').join("");
+  if (state.projects.some(project => project.id === selected)) $("taskProject").value = selected;
+  $("projectList").innerHTML = state.projects.length ? state.projects.map(project =>
+    '<article class="project-card"><div class="project-meta">' +
+    escapeHTML(project.kind.toUpperCase()) + ' · ' + new Date(project.created).toLocaleDateString() +
+    '</div><h3>' + escapeHTML(project.name) + '</h3><p>' +
+    (escapeHTML(project.brief) || "No brief added yet.") +
+    '</p><div class="project-stage">' + escapeHTML(project.stage || "Briefing") +
+    '</div><div class="project-actions"><button data-use="' + escapeHTML(project.id) +
+    '">Use in collaboration</button><button data-del="' + escapeHTML(project.id) + '">Delete</button></div></article>'
+  ).join("") : '<div class="empty"><b>▤</b><strong>No projects yet</strong><span>Create your first project to start coordinating the AI team.</span></div>';
+  document.querySelectorAll("[data-use]").forEach(button => button.onclick = () => {
+    $("taskProject").value = button.dataset.use;
+    const project = state.projects.find(item => item.id === button.dataset.use);
+    if (project && !$("task").value.trim()) $("task").value = project.brief || "";
+    saveDraftQuietly();
+    $("collaboration").scrollIntoView({ behavior: "smooth" });
+  });
+  document.querySelectorAll("[data-del]").forEach(button => button.onclick = () => {
+    if (!confirm("Delete this project from this browser? Saved sessions are kept.")) return;
+    state.projects = state.projects.filter(project => project.id !== button.dataset.del);
+    renderProjects();
+    persist();
+  });
+}
+
+const assistants = {
+  chat: {
+    name: "ChatGPT", url: "https://chatgpt.com/",
+    role: "Act as the lead creative strategist and multidisciplinary design director for Pytan Studios. Translate the brief into clear strategic and creative decisions. Explore original concepts, audience relevance, positioning, hierarchy, visual language, craft and execution. Be decisive, explain the reasoning and challenge generic ideas."
+  },
+  claude: {
+    name: "Claude", url: "https://claude.ai/",
+    role: "Act as an exacting independent design critic and systems thinker for Pytan Studios. Challenge assumptions, expose gaps, identify cliché or weak differentiation, assess feasibility and production risks, and propose concrete improvements. Do not agree for politeness. Separate major issues from minor preferences."
+  },
+  gemini: {
+    name: "Gemini", url: "https://gemini.google.com/",
+    role: "Act as a visual research and creative exploration partner for Pytan Studios. Analyse the category, visual conventions, references and opportunities for differentiation. Suggest useful visual research directions, composition, material, typography, colour and image approaches as relevant. Clearly distinguish observed evidence from speculation."
+  }
+};
+function projectContext(project) {
+  return project
+    ? "PROJECT: " + project.name + "\nPROJECT TYPE: " + project.kind + "\nAPPROVED PROJECT BRIEF: " + (project.brief || "Not supplied") + "\n"
+    : "PROJECT: General design task\n";
+}
+function makePrompt(key, draft, project) {
+  const assistant = assistants[key];
+  const task = draft.task.trim();
+  const discipline = draft.discipline || "General creative work";
+  const common = "PYTAN STUDIOS — CREATIVE WORK ORDER\n" +
+    projectContext(project) +
+    "DESIGN DISCIPLINE: " + discipline + "\nTASK: " + task + "\nREFERENCE NOTES: " + (draft.refs.trim() || "None supplied") +
+    "\n\n" + assistant.role + "\n\n";
+  const modeInstructions = {
+    parallel: "Work independently. Do not assume you have seen another model's response. Deliver your own strongest thinking.",
+    strategy: "Develop 2–3 genuinely distinct creative territories. Recommend one and explain why it is strongest.",
+    critique: "Prioritise the most consequential weaknesses in the brief or proposed direction. Give actionable corrections, not vague taste judgments.",
+    visual: "Focus on visual research, reference strategy and a differentiated visual direction. Do not invent sources or claim to have viewed references that were not supplied.",
+    relay: "Review the previous assistant's response pasted below. Identify what is strong, what is incorrect or missing, where it conflicts with the brief, and how to improve it.\n\n[PASTE THE OTHER ASSISTANT'S RESPONSE HERE]"
+  };
+  return common + "WORK MODE: " + (draft.mode || "parallel") + "\n" +
+    (modeInstructions[draft.mode] || modeInstructions.parallel) +
+    "\n\nDELIVER YOUR RESPONSE IN THIS STRUCTURE:\n" +
+    "1. Brief interpretation — what success actually means.\n" +
+    "2. Strategic / creative analysis — discipline-specific, not generic.\n" +
+    "3. Recommended direction(s) — concrete and executable.\n" +
+    "4. Visual or production considerations — only those relevant to this discipline.\n" +
+    "5. Risks, clichés and weak points — be candid.\n" +
+    "6. Assumptions and unanswered questions.\n" +
+    "7. Next actions for the designer.\n\n" +
+    "Respect the brief. Do not invent client facts, research findings or capabilities. Do not assume Pytan Studios only designs websites; respond to the stated discipline.";
+}
+function generatePrompts() {
+  const draft = readDraft();
+  if (!draft.task.trim()) { notify("Add a task or brief first."); $("task").focus(); return; }
+  const project = state.projects.find(item => item.id === draft.projectId);
+  const order = draft.mode === "strategy" ? ["chat","claude","gemini"] :
+    draft.mode === "critique" ? ["claude","chat","gemini"] :
+    draft.mode === "visual" ? ["gemini","chat","claude"] : ["chat","claude","gemini"];
+  state.prompts = {};
+  order.forEach(key => { state.prompts[key] = makePrompt(key, draft, project); });
+  $("prompts").innerHTML = order.map(key =>
+    '<article class="prompt-card"><h4>' + assistants[key].name + ' · ' +
+    (draft.mode === "parallel" ? "Independent analysis" : draft.mode === "relay" ? "Response review" : "Assigned perspective") +
+    '</h4><pre>' + escapeHTML(state.prompts[key]) + '</pre><div class="prompt-actions">' +
+    '<button data-copy="' + key + '">Copy prompt</button><a href="' + assistants[key].url +
+    '" target="_blank" rel="noopener">Open ' + assistants[key].name + ' ↗</a></div></article>'
+  ).join("");
+  document.querySelectorAll("[data-copy]").forEach(button => button.onclick = async () => {
+    await copyText(state.prompts[button.dataset.copy], assistants[button.dataset.copy].name + " prompt copied.");
+  });
+  saveDraftQuietly();
+  notify("Three discipline-aware prompts are ready.");
+}
+async function copyText(value, successMessage) {
+  try {
+    await navigator.clipboard.writeText(value);
+    notify(successMessage);
+  } catch (_) {
+    notify("Clipboard access blocked. Select the text and copy it manually.");
+  }
+}
+function buildSynthesis() {
+  const draft = readDraft();
+  const entries = [
+    ["CHATGPT", draft.responses.chat],
+    ["CLAUDE", draft.responses.claude],
+    ["GEMINI", draft.responses.gemini]
+  ].filter(([, response]) => response.trim());
+  if (!entries.length) { notify("Paste at least one AI response first."); return; }
+  const project = state.projects.find(item => item.id === draft.projectId);
+  const synthesis = "PYTAN STUDIOS — CREATIVE DIRECTOR SYNTHESIS\n\n" +
+    projectContext(project) + "DESIGN DISCIPLINE: " + draft.discipline +
+    "\nORIGINAL TASK: " + draft.task +
+    "\nREFERENCE NOTES: " + (draft.refs || "None supplied") +
+    "\n\nYou are the synthesis lead. Review the collected model responses below. Do not simply average opinions or force consensus. Test every recommendation against the original brief. Identify agreement, meaningful disagreement, unsupported claims, blind spots and contradictions. Give the Creative Director a clear decision-ready recommendation. Do not claim that you independently verified facts or viewed assets unless they are included.\n\n" +
+    entries.map(([name, response]) => "===== " + name + " RESPONSE =====\n" + response).join("\n\n") +
+    "\n\nSYNTHESIS OUTPUT:\n1. Shared conclusions supported by reasoning.\n2. Important disagreements and the strongest argument on each side.\n3. Weak, generic, impractical or unsupported suggestions to reject.\n4. Best overall creative direction and why it fits the brief.\n5. Specific visual / execution principles for this discipline.\n6. Risks, production constraints and unresolved questions.\n7. A concise action plan for the designer.\n8. Final decision checklist for the Creative Director.\n\nBe rigorous, specific and candid. Preserve the designer's authorship and the client's approved constraints.";
+  $("synthesisPrompt").value = synthesis;
+  saveDraftQuietly();
+  notify("Synthesis prompt built from " + entries.length + " response(s).");
+}
+function saveSession() {
+  const draft = readDraft();
+  if (!draft.task.trim()) { notify("Add a task before saving a session."); return; }
+  const project = state.projects.find(item => item.id === draft.projectId);
+  state.sessions.unshift({
+    id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
+    created: new Date().toISOString(),
+    projectName: project?.name || "General design task",
+    discipline: draft.discipline, mode: draft.mode, task: draft.task,
+    refs: draft.refs, responses: draft.responses, synthesisPrompt: draft.synthesisPrompt
+  });
+  state.sessions = state.sessions.slice(0, 40);
+  if (project) project.stage = draft.synthesisPrompt ? "Synthesis" : "AI review";
+  persist();
+  renderProjects();
+  notify("Session saved in this browser.");
+}
+function exportWorkspace() {
+  const payload = {
+    product: "Pytan AI Workspace",
+    schemaVersion: 2,
+    exportedAt: new Date().toISOString(),
+    projects: state.projects,
+    sessions: state.sessions,
+    currentDraft: readDraft()
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = "pytan-ai-workspace-backup-" + new Date().toISOString().slice(0,10) + ".json";
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(url);
+  notify("Workspace backup exported.");
+}
+
+function init() {
+  const saved = safeRead(STORE, null);
+  if (saved && Array.isArray(saved.projects)) {
+    state.projects = saved.projects;
+    state.sessions = Array.isArray(saved.sessions) ? saved.sessions : [];
+    state.draft = saved.draft || {};
+  } else {
+    state.projects = safeRead(LEGACY, []);
+    state.sessions = [];
+  }
+  renderProjects();
+  restoreDraft(state.draft);
+  $("makePrompts").onclick = generatePrompts;
+  $("saveSession").onclick = saveSession;
+  $("buildSynthesis").onclick = buildSynthesis;
+  $("copySynthesis").onclick = () => {
+    if (!$("synthesisPrompt").value.trim()) { notify("Build the synthesis prompt first."); return; }
+    copyText($("synthesisPrompt").value, "Synthesis prompt copied.");
+  };
+  $("exportWorkspace").onclick = exportWorkspace;
+  ["taskProject","discipline","mode","task","refs","respChat","respClaude","respGemini","synthesisPrompt"].forEach(id => {
+    $(id).addEventListener("change", saveDraftQuietly);
+    $(id).addEventListener("input", saveDraftQuietly);
+  });
+}
+init();
