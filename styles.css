@@ -14,3 +14,11 @@
 .response-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}
 .project-stage{display:inline-flex;margin:3px 0 12px;padding:5px 8px;border:1px solid #344253;border-radius:5px;color:#9db8d3;font-size:9px;letter-spacing:.4px}
 @media(max-width:600px){.top-actions{width:100%;justify-content:space-between}.top{align-items:flex-start;flex-wrap:wrap}.top-actions button{font-size:10px;padding:9px 10px}.response-workbench{padding:12px}}
+
+.session-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.session-card{padding:16px;background:var(--surface);border:1px solid var(--line);border-radius:10px;min-width:0}
+.session-meta{font-size:9px;color:var(--blue);letter-spacing:.7px;line-height:1.5;margin-bottom:9px}
+.session-card h3{font:700 13px/1.5 Manrope;margin:0 0 7px;overflow-wrap:anywhere}
+.session-card p{font-size:11px;color:var(--muted);margin:0 0 12px}
+.session-actions{display:flex;gap:8px;flex-wrap:wrap}
+@media(max-width:600px){.session-list{grid-template-columns:1fr}}
