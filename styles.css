@@ -22,3 +22,9 @@
 .session-card p{font-size:11px;color:var(--muted);margin:0 0 12px}
 .session-actions{display:flex;gap:8px;flex-wrap:wrap}
 @media(max-width:600px){.session-list{grid-template-columns:1fr}}
+
+.stage-control{display:block;margin:13px 0 12px;color:#91a0b2;font-size:9px;letter-spacing:1px;font-weight:700}
+.stage-control select{margin-top:6px}
+.project-actions{flex-wrap:wrap}
+.session-search{display:block;max-width:520px;margin:0 0 14px;color:#91a0b2;font-size:11px}
+.session-search input{margin-top:7px}
