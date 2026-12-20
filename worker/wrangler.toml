@@ -1,0 +1,8 @@
+name = "pytan-ai-gateway"
+main = "src/index.js"
+compatibility_date = "2026-12-20"
+
+[vars]
+ALLOWED_ORIGIN = "https://pytan1872.github.io"
+# Configure model names only after reviewing current provider pricing and availability.
+# Store API keys and PYTAN_ACCESS_TOKEN with wrangler secret put, never in this file.
