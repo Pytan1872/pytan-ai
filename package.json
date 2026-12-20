@@ -1,0 +1,12 @@
+{
+  "name": "pytan-ai-workspace",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Browser tests for the Pytan AI creative workspace",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.56.1"
+  }
+}
