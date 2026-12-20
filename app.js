@@ -298,6 +298,44 @@ function exportWorkspace() {
   notify("Workspace backup exported.");
 }
 
+function importWorkspace(file) {
+  if (!file) return;
+  if (file.size > 10 * 1024 * 1024) {
+    notify("Backup is too large. Maximum supported size is 10 MB.");
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const payload = JSON.parse(String(reader.result || ""));
+      const validProjects = Array.isArray(payload.projects) && payload.projects.every(project =>
+        project && typeof project.id === "string" && typeof project.name === "string" &&
+        typeof project.kind === "string" && typeof project.created === "string"
+      );
+      const validSessions = Array.isArray(payload.sessions) && payload.sessions.every(session =>
+        session && typeof session.id === "string" && typeof session.task === "string"
+      );
+      if (payload.product !== "Pytan AI Workspace" || payload.schemaVersion !== 2 ||
+          !validProjects || !validSessions) {
+        notify("This file is not a valid Pytan AI version 2 backup.");
+        return;
+      }
+      if (!confirm("Import this backup? It will replace the projects, sessions and draft in this browser.")) return;
+      state.projects = payload.projects;
+      state.sessions = payload.sessions;
+      state.draft = payload.currentDraft && typeof payload.currentDraft === "object" ? payload.currentDraft : {};
+      renderProjects();
+      renderSessions();
+      restoreDraft(state.draft);
+      if (persist()) notify("Workspace backup imported.");
+    } catch (_) {
+      notify("Could not read this backup. Check that the JSON file is valid.");
+    }
+  };
+  reader.onerror = () => notify("Could not read the selected backup file.");
+  reader.readAsText(file);
+}
+
 function init() {
   const saved = safeRead(STORE, null);
   if (saved && Array.isArray(saved.projects)) {
@@ -319,6 +357,11 @@ function init() {
     copyText($("synthesisPrompt").value, "Synthesis prompt copied.");
   };
   $("exportWorkspace").onclick = exportWorkspace;
+  $("importBackup").onclick = () => $("importFile").click();
+  $("importFile").addEventListener("change", event => {
+    importWorkspace(event.target.files?.[0]);
+    event.target.value = "";
+  });
   ["taskProject","discipline","mode","task","refs","respChat","respClaude","respGemini","synthesisPrompt"].forEach(id => {
     $(id).addEventListener("change", saveDraftQuietly);
     $(id).addEventListener("input", saveDraftQuietly);
