@@ -2,32 +2,42 @@
 
 ## Project lifecycle
 1. Create a project and record the approved brief.
-2. Ask ChatGPT for strategy and creative territories.
-3. Give Claude the same brief for independent critical review.
-4. Give Gemini the brief and relevant references for visual research.
-5. Compare the responses and document disagreements.
-6. The Creative Director selects or revises the direction.
-7. Execute the design in Inkscape or Photoshop.
-8. Run a structured quality review against the original brief.
-9. Record final approval and archive deliverables.
+2. Select the actual design discipline: identity, logo, packaging, print, editorial, social, illustration, motion, campaign, presentation, UI/digital product, signage or another creative field.
+3. Generate independent role-specific prompts for ChatGPT, Claude and Gemini.
+4. Run each prompt in the relevant assistant account and review the response.
+5. Paste the responses into the Pytan AI response workbench.
+6. Generate a synthesis prompt and submit it to the assistant best suited to lead the synthesis.
+7. Compare the synthesis against the original brief; record disagreements and decisions.
+8. Execute the design in the appropriate tools (for example Inkscape, Photoshop or other discipline-specific software).
+9. Run a structured quality review against the brief.
+10. Save the session and export a JSON backup.
 
 ## Collaboration modes
-- **Individual:** Send a task to one assistant.
-- **Parallel:** Ask all assistants independently before comparing.
-- **Discussion / relay:** Paste one assistant's response into another assistant's critique prompt.
-- **Synthesis:** Ask ChatGPT to consolidate the three sets of findings, including disagreements.
+- **Parallel:** All assistants independently analyse the same task.
+- **Creative direction:** ChatGPT leads with creative territories; other assistants provide critique and visual research.
+- **Critical review:** Claude leads with a rigorous critique; the others provide complementary analysis.
+- **Visual research:** Gemini leads with reference and visual exploration; the others assess strategic fit.
+- **Relay:** A response from one assistant is supplied to another for a structured critique.
+- **Synthesis:** The workspace assembles the collected responses into a decision-oriented prompt. The selected assistant produces the synthesis.
+
+## Assistant roles
+Roles are starting points, not restrictions. Every assistant can be asked to work across design disciplines.
+- **ChatGPT:** Strategy, concept development, creative direction and synthesis.
+- **Claude:** Critical analysis, consistency checks, documentation and alternatives.
+- **Gemini:** Visual research, reference interpretation and independent exploration.
 
 ## Rules
 - The human Creative Director has final authority.
-- AI roles are defaults, not fixed job boundaries.
 - Assistants must separate observed facts, assumptions and suggestions.
 - Disagreement is useful; do not reward empty consensus.
 - Never silently replace an approved creative decision.
+- Require discipline-specific thinking; do not assume every project is a website.
 - Share only client materials that are permitted to be processed by external AI services.
 
-## Data handling
-Version 1 saves project records in browser local storage on the device being used. It is not synced across devices. Keep canonical briefs and deliverables in a separate backed-up cloud workspace until secure shared storage is implemented.
+## Current technical architecture
+The deployed app is a static, free-first browser application. It creates prompts and coordinates the human transfer of model responses. It does not have direct access to consumer AI accounts, provider APIs, background agents or automatic AI-to-AI messaging. Those require provider API access and a secure server-side layer; API keys must never be exposed in front-end code.
 
+Projects, sessions and the current draft are stored in local browser storage. They are not synced across devices. Use the **Export backup** action to download a portable JSON backup. Treat backups as confidential if they contain client briefs or model responses.
 
-## Hosting setup
-The site is deployed by the GitHub Actions workflow at `.github/workflows/pages.yml`. In repository Settings → Pages, set **Build and deployment → Source** to **GitHub Actions**. The repository owner must make this one-time setting change because the connected GitHub integration cannot create the Pages site itself.
+## Hosting
+The site is deployed through GitHub Actions at https://pytan1872.github.io/pytan-ai/.
