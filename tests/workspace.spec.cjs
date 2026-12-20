@@ -241,3 +241,42 @@ test("rejects malformed or unrelated JSON backup files", async ({ page }) => {
   await expect(page.locator("#toast")).toContainText("not a valid Pytan AI version 2 backup");
   await expect(page.locator("#count")).toHaveText("0");
 });
+
+test("edits project details and persists stage changes", async ({ page }) => {
+  await page.locator("#newProject").click();
+  await page.locator("#projectName").fill("Northstar Identity");
+  await page.locator("#projectBrief").fill("Initial identity brief.");
+  await page.locator("#projectForm button[type=submit]").click();
+  await page.getByRole("button", { name: "Edit details" }).click();
+  await expect(page.locator("#projectDialogTitle")).toHaveText("Edit project");
+  await page.locator("#projectName").fill("Northstar Studio");
+  await page.locator("#projectBrief").fill("Revised identity brief with a sharper positioning.");
+  await page.locator("#projectStage").selectOption("Strategy");
+  await page.locator("#projectSubmitLabel").click();
+  await expect(page.locator(".project-card h3")).toHaveText("Northstar Studio");
+  await expect(page.locator(".project-card p")).toContainText("sharper positioning");
+  await expect(page.locator("[data-stage]").first()).toHaveValue("Strategy");
+  await page.reload();
+  await expect(page.locator(".project-card h3")).toHaveText("Northstar Studio");
+  await expect(page.locator("[data-stage]").first()).toHaveValue("Strategy");
+});
+
+test("filters saved sessions by task and project context", async ({ page }) => {
+  await page.locator("#newProject").click();
+  await page.locator("#projectName").fill("Aster Packaging");
+  await page.locator("#projectForm button[type=submit]").click();
+  await page.locator("#taskProject").selectOption({ label: "Aster Packaging" });
+  await page.locator("#task").fill("Develop a tactile premium tea packaging system.");
+  await page.locator("#saveSession").click();
+  await page.locator("#taskProject").selectOption("");
+  await page.locator("#task").fill("Create an editorial music poster.");
+  await page.locator("#saveSession").click();
+  await expect(page.locator(".session-card")).toHaveCount(2);
+  await page.locator("#sessionSearch").fill("tactile premium tea");
+  await expect(page.locator(".session-card")).toHaveCount(1);
+  await expect(page.locator(".session-card h3")).toContainText("tactile premium tea");
+  await page.locator("#sessionSearch").fill("no matching thing");
+  await expect(page.locator("#sessionList .empty")).toContainText("No matching sessions");
+  await page.locator("#sessionSearch").fill("");
+  await expect(page.locator(".session-card")).toHaveCount(2);
+});
