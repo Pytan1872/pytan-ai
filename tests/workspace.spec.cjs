@@ -88,11 +88,11 @@ test("guards empty input, builds synthesis from supplied responses, saves and re
   await page.locator("#buildSynthesis").click();
 
   const synthesis = page.locator("#synthesisPrompt");
-  await expect(synthesis).toContainText("CREATIVE DIRECTOR SYNTHESIS");
-  await expect(synthesis).toContainText("ChatGPT recommends");
-  await expect(synthesis).toContainText("Claude warns");
-  await expect(synthesis).toContainText("Gemini suggests");
-  await expect(synthesis).toContainText("Important disagreements");
+  await expect(synthesis).toHaveValue(/CREATIVE DIRECTOR SYNTHESIS/);
+  await expect(synthesis).toHaveValue(/ChatGPT recommends/);
+  await expect(synthesis).toHaveValue(/Claude warns/);
+  await expect(synthesis).toHaveValue(/Gemini suggests/);
+  await expect(synthesis).toHaveValue(/Important disagreements/);
 
   await page.locator("#saveSession").click();
   await expect(page.locator("#toast")).toContainText("Session saved");
@@ -104,8 +104,8 @@ test("guards empty input, builds synthesis from supplied responses, saves and re
 
   await page.reload();
   await expect(page.locator("#task")).toHaveValue("Design a premium stainless-steel fabrication brand identity.");
-  await expect(page.locator("#respChat")).toContainText("geometric mark");
-  await expect(page.locator("#synthesisPrompt")).toContainText("CREATIVE DIRECTOR SYNTHESIS");
+  await expect(page.locator("#respChat")).toHaveValue(/geometric mark/);
+  await expect(page.locator("#synthesisPrompt")).toHaveValue(/CREATIVE DIRECTOR SYNTHESIS/);
 });
 
 test("exports a valid portable JSON backup", async ({ page }) => {
@@ -155,7 +155,7 @@ test("migrates the legacy project list", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("#count")).toHaveText("1");
   await expect(page.locator(".project-card h3")).toHaveText("Legacy Brand");
-  await expect(page.locator("#taskProject option")).toContainText(["Legacy Brand"]);
+  await expect(page.locator("#taskProject option[value=\"legacy-1\"])).toHaveText("Legacy Brand");
 });
 
 test("mobile layout does not introduce horizontal page overflow", async ({ page }) => {
