@@ -4,7 +4,8 @@
   "private": true,
   "description": "Browser tests for the Pytan AI creative workspace",
   "scripts": {
-    "test": "playwright test"
+    "test": "playwright test",
+    "test:gateway": "node --test worker/test/*.test.js"
   },
   "devDependencies": {
     "@playwright/test": "1.56.1"
