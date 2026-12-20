@@ -2,7 +2,8 @@
 
 ## Project lifecycle
 1. Create a project and record the approved brief.
-2. Select the actual design discipline: identity, logo, packaging, print, editorial, social, illustration, motion, campaign, presentation, UI/digital product, signage or another creative field.
+2. Edit project details whenever the approved name, type or brief changes. Keep the project stage current: **Briefing → Strategy → Design development → Review → Final delivery**. Use **Archived** for completed or paused work.
+3. Select the actual design discipline: identity, logo, packaging, print, editorial, social, illustration, motion, campaign, presentation, UI/digital product, signage or another creative field.
 3. Generate independent role-specific prompts for ChatGPT, Claude and Gemini.
 4. Run each prompt in the relevant assistant account and review the response.
 5. Paste the responses into the Pytan AI response workbench.
@@ -10,9 +11,9 @@
 7. Compare the synthesis against the original brief; record disagreements and decisions.
 8. Execute the design in the appropriate tools (for example Inkscape, Photoshop or other discipline-specific software).
 9. Run a structured quality review against the brief.
-10. Save the session and export a JSON backup.
-11. Reopen previous work from **Saved sessions**, or delete sessions that are no longer needed.
-12. To move the workspace to another browser or device, import a valid Pytan AI JSON backup. Importing replaces the current local projects, sessions and draft after confirmation.
+11. Save the session and export a JSON backup.
+12. Search the **Saved sessions** archive by project, task, discipline or workflow; reopen work or delete sessions that are no longer needed.
+13. To move the workspace to another browser or device, import a valid Pytan AI JSON backup. Importing replaces the current local projects, sessions and draft after confirmation.
 
 ## Collaboration modes
 - **Parallel:** All assistants independently analyse the same task.
