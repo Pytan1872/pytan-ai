@@ -61,7 +61,6 @@ function restoreDraft(draft) {
 }
 function saveDraftQuietly() {
   try {
-    const current = safeRead(STORE, {});
     localStorage.setItem(STORE, JSON.stringify({
       projects: state.projects,
       sessions: state.sessions,
@@ -117,6 +116,49 @@ function renderProjects() {
     state.projects = state.projects.filter(project => project.id !== button.dataset.del);
     renderProjects();
     persist();
+  });
+}
+
+function renderSessions() {
+  const list = $("sessionList");
+  if (!list) return;
+  list.innerHTML = state.sessions.length ? state.sessions.map(session =>
+    '<article class="session-card"><div class="session-meta">' +
+    escapeHTML(session.projectName || "General design task") + ' · ' +
+    escapeHTML(session.discipline || "General creative work") + ' · ' +
+    new Date(session.created).toLocaleString() +
+    '</div><h3>' + escapeHTML(session.task || "Untitled session") +
+    '</h3><p>' + escapeHTML(session.mode || "parallel") +
+    ' workflow · ' + Object.values(session.responses || {}).filter(value => String(value || "").trim()).length +
+    ' response(s) captured</p><div class="session-actions"><button data-load-session="' +
+    escapeHTML(session.id) + '">Reopen session</button><button data-delete-session="' +
+    escapeHTML(session.id) + '">Delete session</button></div></article>'
+  ).join("") : '<div class="empty"><b>◷</b><strong>No saved sessions yet</strong><span>Save an AI collaboration session and it will appear here.</span></div>';
+
+  document.querySelectorAll("[data-load-session]").forEach(button => button.onclick = () => {
+    const session = state.sessions.find(item => item.id === button.dataset.loadSession);
+    if (!session) return;
+    if (!confirm("Reopen this session? It will replace the current collaboration draft.")) return;
+    $("taskProject").value = session.projectId && state.projects.some(item => item.id === session.projectId) ? session.projectId : "";
+    $("discipline").value = session.discipline || "Brand identity";
+    $("mode").value = session.mode || "parallel";
+    $("task").value = session.task || "";
+    $("refs").value = session.refs || "";
+    $("respChat").value = session.responses?.chat || "";
+    $("respClaude").value = session.responses?.claude || "";
+    $("respGemini").value = session.responses?.gemini || "";
+    $("synthesisPrompt").value = session.synthesisPrompt || "";
+    saveDraftQuietly();
+    $("collaboration").scrollIntoView({ behavior: "smooth" });
+    notify("Saved session reopened.");
+  });
+
+  document.querySelectorAll("[data-delete-session]").forEach(button => button.onclick = () => {
+    if (!confirm("Delete this saved session from this browser?")) return;
+    state.sessions = state.sessions.filter(item => item.id !== button.dataset.deleteSession);
+    persist();
+    renderSessions();
+    notify("Session deleted.");
   });
 }
 
@@ -224,6 +266,7 @@ function saveSession() {
     id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
     created: new Date().toISOString(),
     projectName: project?.name || "General design task",
+    projectId: project?.id || "",
     discipline: draft.discipline, mode: draft.mode, task: draft.task,
     refs: draft.refs, responses: draft.responses, synthesisPrompt: draft.synthesisPrompt
   });
@@ -231,6 +274,7 @@ function saveSession() {
   if (project) project.stage = draft.synthesisPrompt ? "Synthesis" : "AI review";
   persist();
   renderProjects();
+  renderSessions();
   notify("Session saved in this browser.");
 }
 function exportWorkspace() {
@@ -265,6 +309,7 @@ function init() {
     state.sessions = [];
   }
   renderProjects();
+  renderSessions();
   restoreDraft(state.draft);
   $("makePrompts").onclick = generatePrompts;
   $("saveSession").onclick = saveSession;
