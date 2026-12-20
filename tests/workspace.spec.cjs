@@ -143,7 +143,7 @@ test("escapes project names and safely deletes a project without deleting saved 
   await page.locator("#task").fill("A saved session that should survive project deletion.");
   await page.locator("#saveSession").click();
   page.once("dialog", dialog => dialog.accept());
-  await page.getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
   await expect(page.locator("#count")).toHaveText("0");
   const data = await page.evaluate(() => JSON.parse(localStorage.getItem("pytan-ai-workspace-v2")));
   expect(data.projects).toHaveLength(0);
@@ -216,7 +216,7 @@ test("restores a full workspace from an exported backup", async ({ page }) => {
   const backupPath = await download.path();
 
   page.once("dialog", dialog => dialog.accept());
-  await page.getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
   page.once("dialog", dialog => dialog.accept());
   await page.getByRole("button", { name: "Delete session" }).click();
   await expect(page.locator("#count")).toHaveText("0");
