@@ -1,38 +1,45 @@
 # Pytan AI — Creative Command Centre
 
-A free-first, responsive dashboard prototype for coordinating graphic-design work across ChatGPT, Claude and Gemini.
+A free-first, responsive creative operations workspace for Pytan Studios. It supports multidisciplinary graphic-design work and coordinates ChatGPT, Claude and Gemini through a transparent human-in-the-loop workflow.
 
-## Current features
-- Responsive desktop/mobile dashboard.
-- Create and delete project records.
-- Store project records in this browser's local storage.
-- Generate individual prompts for ChatGPT, Claude and Gemini.
-- Copy prompts and open the relevant assistant.
-- Prepare parallel, strategy, critique and response-relay workflows.
+## Current capabilities
+- Responsive desktop and mobile workspace.
+- Create, organise and delete design projects.
+- Discipline-aware briefs for brand identity, logos, packaging, print, editorial, social, illustration, motion, campaigns, presentations, UI/digital products, signage and other creative work.
+- Generate role-specific prompts for ChatGPT, Claude and Gemini.
+- Prepare independent, strategy-first, critique-first, visual-research and relay workflows.
+- Capture each assistant's response in the workspace.
+- Build a decision-oriented synthesis prompt from the responses supplied.
+- Save project, draft and session data in browser local storage.
+- Export a JSON backup of the workspace.
 
-## Current limitations
-- No automatic login to or reading from consumer AI accounts.
-- No automatic model API calls or background AI-to-AI messaging.
-- No cross-device project synchronisation yet.
-- Browser local storage is not a secure database or backup.
-- No direct access to local PSD/SVG files.
+## How collaboration works
+1. Create or select a project and choose the relevant design discipline.
+2. Write the task and add reference notes or permitted links.
+3. Generate the three assistant prompts.
+4. Open each assistant, submit its prompt and review its answer.
+5. Paste the answers into the response capture fields.
+6. Build the synthesis prompt and send it to the chosen synthesis assistant.
+7. Save the session and export regular backups.
+
+## Important technical boundaries
+This is a static GitHub Pages application. It does not sign into consumer AI accounts, automatically send prompts, retrieve model replies, or run agents in the background. Those capabilities require authorised provider APIs and a secure server-side integration. Do not put API keys in browser JavaScript or commit secrets to this repository.
+
+Projects and sessions are stored in the current browser's local storage. They are not synchronised between devices. Use **Export backup** to save a portable JSON copy. Browser storage is not a secure database or a substitute for a proper backup.
 
 ## Use locally
-Open index.html in a modern browser. No build step or installation is required.
+Open `index.html` in a modern browser. No build step or installation is required.
 
-## Enable GitHub Pages
-1. Open repository **Settings → Pages**.
-2. Under **Build and deployment → Source**, select **GitHub Actions**.
-3. The repository includes `.github/workflows/pages.yml`, which deploys the static site on pushes to `main`.
-4. After enabling Pages, open the Actions tab and check the **Deploy Pytan AI to GitHub Pages** workflow. The live URL will appear in the successful deployment.
+## Hosting
+The site is deployed through GitHub Actions at [https://pytan1872.github.io/pytan-ai/](https://pytan1872.github.io/pytan-ai/). Pushes to `main` trigger a new deployment.
 
-The deployment workflow attempts to enable Pages automatically, but GitHub's connected integration does not have permission to create the Pages site. The repository owner must enable the GitHub Actions source once in Settings.
+## Security and client confidentiality
+- Never commit API keys, passwords, private client assets or confidential credentials.
+- Share client material with external AI services only when permitted by the client and applicable agreements.
+- Export backups to a location you control; backup files may contain client briefs and model responses.
 
-## Security
-Do not commit API keys, passwords, confidential client assets or private credentials. This is a public static front end. API integrations must later be implemented through a secure server, never by embedding secrets in browser JavaScript.
-
-## Next milestones
-1. Add secure authentication and a shared database for cross-device projects.
+## Next engineering milestones
+1. Add secure authentication and shared database storage for cross-device work.
 2. Add optional file metadata and cloud asset links.
-3. Add server-side AI provider adapters and consent-based API integrations.
-4. Add workflow orchestration and MCP tools after validating the manual process.
+3. Add server-side provider adapters with explicit user consent, usage limits and cost controls.
+4. Add durable workflow orchestration and tool integrations after the provider/API architecture is selected.
