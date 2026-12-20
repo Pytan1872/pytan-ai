@@ -29,11 +29,15 @@ This is a static GitHub Pages application. It does not sign into consumer AI acc
 
 Projects and sessions are stored in the current browser's local storage. They are not synchronised between devices. Use **Export backup** to save a portable JSON copy. Browser storage is not a secure database or a substitute for a proper backup.
 
-## Backend foundation
-A provider-neutral Cloudflare Worker starter is in worker/. It supports authenticated OpenAI, Anthropic and Gemini request adapters, but is not deployed or connected to the public app. No API keys or paid services are configured. Read worker/README.md and docs/SECURE_API_GATEWAY.md before any deployment; production use remains gated on per-user authentication and durable spend controls.
+## Backend foundation and Cloudflare deployment
+A provider-neutral Cloudflare Worker starter is in `worker/`. It supports authenticated OpenAI, Anthropic and Gemini request adapters, but it is not yet connected to the public app and no provider keys or paid services are configured.
+
+The repository now includes a gated deployment workflow at `.github/workflows/cloudflare-worker.yml`. It runs gateway tests on relevant changes. Deployment activates only after the repository has the GitHub Actions secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. Until those account credentials are configured, the workflow deliberately skips deployment. Never put either credential in source files or chat.
+
+Even after the Worker is deployed, production integration still requires real user authentication, durable rate/spend controls and an explicit provider/API configuration. A shared permanent browser token is not suitable for a public client. Read `worker/README.md` and `docs/SECURE_API_GATEWAY.md` before enabling paid generation.
 
 ## Quality checks
-The GitHub Actions workflow runs gateway security tests and Chromium end-to-end tests before deployment. The suite covers project creation, editing, stage tracking and selection; all collaboration modes; prompt generation and copying; response capture and synthesis; session save/reopen/delete/search; local persistence; backup export/import validation; legacy migration; HTML escaping; and mobile overflow.
+The GitHub Actions workflow runs gateway security tests and Chromium end-to-end tests before the GitHub Pages deployment. The suite covers project creation, editing, stage tracking and selection; all collaboration modes; prompt generation and copying; response capture and synthesis; session save/reopen/delete/search; local persistence; backup export/import validation; legacy migration; HTML escaping; and mobile overflow.
 
 Run the same tests locally with Node.js 22 or newer using `npm install` followed by `npm test`. The application itself still has no runtime build step or installation requirement.
 
