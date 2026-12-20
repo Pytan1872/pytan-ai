@@ -12,7 +12,7 @@ A free-first, responsive creative operations workspace for Pytan Studios. It sup
 - Build a decision-oriented synthesis prompt from the responses supplied.
 - Browse, reopen and delete saved collaboration sessions.
 - Save project, draft and session data in browser local storage.
-- Export a JSON backup of the workspace.
+- Export and validate/import a JSON backup to restore the workspace on another browser or device.
 
 ## How collaboration works
 1. Create or select a project and choose the relevant design discipline.
@@ -29,7 +29,7 @@ This is a static GitHub Pages application. It does not sign into consumer AI acc
 Projects and sessions are stored in the current browser's local storage. They are not synchronised between devices. Use **Export backup** to save a portable JSON copy. Browser storage is not a secure database or a substitute for a proper backup.
 
 ## Quality checks
-The GitHub Actions workflow runs Chromium end-to-end tests before deployment. The suite covers project creation and selection, all collaboration modes, prompt generation and copying, response capture, synthesis, session save/reopen/delete, local persistence, backup export, legacy migration, HTML escaping and mobile overflow.
+The GitHub Actions workflow runs Chromium end-to-end tests before deployment. The suite covers project creation and selection, all collaboration modes, prompt generation and copying, response capture, synthesis, session save/reopen/delete, local persistence, backup export/import validation, legacy migration, HTML escaping and mobile overflow.
 
 Run the same tests locally with Node.js 22 or newer using `npm install` followed by `npm test`. The application itself still has no runtime build step or installation requirement.
 
